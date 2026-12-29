@@ -56,11 +56,19 @@ func (h *History) append(line string) error {
 		return nil
 	}
 
-	lines := append(h.lines[:len(h.lines)-1], line)
+	// Other sessions may have saved queries since this session started.
+	// Apply the size limit to the latest history, not our startup snapshot.
+	latest, err := NewHistory(h.path, h.maxSize)
+	if err != nil {
+		return err
+	}
+	lines := append(latest.lines[:len(latest.lines)-1], line)
 	if len(lines) > h.maxSize {
 		lines = lines[len(lines)-h.maxSize:]
 	}
 	h.lines = append(lines, "")
+	h.cursor = len(h.lines) - 1
+	clear(h.modified)
 	return os.WriteFile(h.path, []byte(strings.Join(h.lines, "\n")), 0600)
 }
 

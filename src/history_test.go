@@ -2,6 +2,7 @@ package fzf
 
 import (
 	"os"
+	"path/filepath"
 	"runtime"
 	"testing"
 )
@@ -63,5 +64,36 @@ func TestHistory(t *testing.T) {
 		compare(maxHistory-3, "foobar")
 		compare(maxHistory-2, "barfoo")
 		compare(maxHistory-1, "foobarbaz")
+	}
+}
+
+func TestHistoryPreservesEntriesFromAnotherSession(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "history")
+	if err := os.WriteFile(path, []byte("old\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	open := func() *History {
+		h, err := NewHistory(path, 3)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return h
+	}
+	first, second := open(), open()
+	for _, query := range []string{"one", "two"} {
+		if err := second.append(query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := first.append("three"); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "one\ntwo\nthree\n" {
+		t.Fatalf("unexpected history: %q", got)
 	}
 }
